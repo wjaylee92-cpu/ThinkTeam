@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ThinkTeam v2</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+KR:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #5b6af0;
+    --accent2: #a78bfa;
+    --gold: #f0c040;
+    --green: #34d399;
+    --red: #f87171;
+    --blue: #60a5fa;
+    --text: #e8e8f0;
+    --text-dim: #6b6b8a;
+    --text-mid: #9999b8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(91,106,240,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(91,106,240,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100vh; }
+
+  /* ── 헤더 ── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 28px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(10,10,15,0.95);
+    backdrop-filter: blur(12px);
+    flex-shrink: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-family: 'Bebas Neue', sans-serif; font-size: 26px; letter-spacing: 3px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .logo span { -webkit-text-fill-color: var(--gold); }
+  .header-info {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: var(--text-dim); display: flex; gap: 20px; align-items: center;
+  }
+  .status-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+    display: inline-block; margin-right: 6px; animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* ── 메인 레이아웃: 수평 분할 + 리사이즈 ── */
+  .main {
+    display: flex; flex: 1; overflow: hidden;
+    position: relative;
+  }
+
+  /* 패널 공통 */
+  .panel {
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    min-width: 160px;
+  }
+
+  /* 수직 리사이즈 핸들 */
+  .h-resizer {
+    width: 6px; flex-shrink: 0;
+    background: var(--border);
+    cursor: col-resize;
+    position: relative;
+    transition: background 0.2s;
+    z-index: 10;
+  }
+  .h-resizer:hover, .h-resizer.dragging { background: var(--accent); }
+  .h-resizer::after {
+    content: '⋮'; position: absolute;
+    top: 50%; left: 50%; transform: translate(-50%,-50%);
+    color: var(--text-dim); font-size: 14px; pointer-events: none;
+  }
+
+  /* ── 사이드바 ── */
+  #sidebar {
+    width: 240px;
+    border-right: none;
+    flex-shrink: 0;
+  }
+  .sidebar-inner {
+    flex: 1; overflow-y: auto; padding: 18px 12px;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .sidebar-inner::-webkit-scrollbar { width: 3px; }
+  .sidebar-inner::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .panel-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 10px; font-weight: 700; letter-spacing: 2px;
+    color: var(--text-dim); text-transform: uppercase;
+    flex-shrink: 0; background: var(--surface);
+  }
+
+  .agent-card {
+    border: 1px solid var(--border); border-radius: 9px;
+    padding: 12px; cursor: pointer; transition: all 0.2s;
+    position: relative; background: var(--surface);
+  }
+  .agent-card:hover { border-color: var(--accent); background: var(--surface2); }
+  .agent-card.selected {
+    border-color: var(--accent); background: rgba(91,106,240,0.08);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .agent-card.leader-card { border-color: rgba(240,192,64,0.3); }
+  .agent-card.leader-card.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+
+  .agent-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .agent-emoji { font-size: 20px; }
+  .agent-name { font-weight: 700; font-size: 12px; }
+  .agent-role { font-size: 10px; color: var(--text-dim); }
+  .agent-status {
+    font-family: 'JetBrains Mono', monospace; font-size: 9px;
+    padding: 2px 7px; border-radius: 4px; margin-left: auto;
+  }
+  .status-idle { background: rgba(107,107,138,0.2); color: var(--text-dim); }
+  .status-working { background: rgba(91,106,240,0.2); color: var(--accent2); animation: blink 1.5s infinite; }
+  .status-done { background: rgba(52,211,153,0.15); color: var(--green); }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  .agent-desc { font-size: 10px; color: var(--text-mid); line-height: 1.5; }
+
+  .select-check {
+    position: absolute; top: 9px; right: 9px;
+    width: 15px; height: 15px; border-radius: 4px;
+    border: 1.5px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; transition: all 0.15s;
+  }
+  .agent-card.selected .select-check { background: var(--accent); border-color: var(--accent); color: white; }
+
+  .divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+  .hint {
+    font-size: 10px; color: var(--text-dim); padding: 4px 6px; line-height: 1.6;
+  }
+
+  .tag { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 3px; font-size: 9px; font-weight: 700; }
+  .tag-gold { background: rgba(240,192,64,0.15); color: var(--gold); }
+  .tag-blue { background: rgba(91,106,240,0.15); color: var(--accent2); }
+
+  /* ── 중앙 워크스페이스 ── */
+  #workspace {
+    flex: 1;
+    display: flex; flex-direction: column;
+  }
+
+  /* 프로젝트 지시 영역 - 수직 리사이즈 가능 */
+  .input-zone {
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .input-zone-inner {
+    padding: 16px 20px;
+    flex: 1;
+  }
+  .input-label { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); font-weight: 700; margin-bottom: 8px; }
+  .input-row { display: flex; gap: 10px; align-items: flex-end; height: 100%; }
+  textarea {
+    flex: 1;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; color: var(--text);
+    font-family: 'Noto Sans KR', sans-serif; font-size: 13px;
+    resize: none; outline: none; transition: border-color 0.2s; line-height: 1.6;
+    height: 100%; min-height: 50px;
+    user-select: text;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--text-dim); }
+
+  .btn-group { display: flex; gap: 6px; flex-direction: column; flex-shrink: 0; }
+  .btn {
+    padding: 9px 16px; border-radius: 7px; border: none;
+    cursor: pointer; font-family: 'Noto Sans KR', sans-serif;
+    font-size: 11px; font-weight: 700; transition: all 0.2s; white-space: nowrap;
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: white; }
+  .btn-primary:hover { opacity: 0.85; transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .btn-secondary { background: var(--surface2); color: var(--text-mid); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  .mode-info { margin-top: 8px; font-size: 10px; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
+  .mode-badge { display: inline-flex; align-items: center; gap: 4px; background: rgba(167,139,250,0.15); color: var(--accent2); padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+
+  /* 수직 리사이즈 핸들 (가로) */
+  .v-resizer {
+    height: 6px; flex-shrink: 0;
+    background: var(--border); cursor: row-resize;
+    transition: background 0.2s; z-index: 10;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .v-resizer:hover, .v-resizer.dragging { background: var(--accent); }
+  .v-resizer::after { content: '···'; color: var(--text-dim); font-size: 12px; letter-spacing: 2px; }
+
+  /* 진행률 바 */
+  .progress-bar { height: 2px; background: var(--border); position: relative; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.5s ease; }
+  .progress-shimmer { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent); animation: shimmer 1.5s infinite; }
+  @keyframes shimmer { from{transform:translateX(-100%)} to{transform:translateX(200%)} }
+
+  /* 대화 로그 */
+  .chat-log {
+    flex: 1; overflow-y: auto;
+    padding: 16px 20px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .chat-log::-webkit-scrollbar { width: 4px; }
+  .chat-log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .msg { display: flex; gap: 10px; align-items: flex-start; animation: fadeUp 0.3s ease; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .msg-avatar {
+    width: 32px; height: 32px; border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; flex-shrink: 0; border: 1px solid var(--border); background: var(--surface2);
+  }
+  .msg-body { flex: 1; min-width: 0; }
+  .msg-meta { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+  .msg-name { font-size: 11px; font-weight: 700; }
+  .msg-time { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-dim); }
+  .msg-content {
+    font-size: 12px; line-height: 1.75; color: var(--text-mid);
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 0 8px 8px 8px; padding: 10px 12px;
+    white-space: pre-wrap; word-break: break-word; user-select: text;
+  }
+  .msg.user .msg-content { background: rgba(91,106,240,0.08); border-color: rgba(91,106,240,0.3); color: var(--text); border-radius: 8px 0 8px 8px; }
+  .msg.user { flex-direction: row-reverse; }
+  .msg.user .msg-body { align-items: flex-end; display: flex; flex-direction: column; }
+
+  .thinking { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 11px; color: var(--text-dim); font-style: italic; }
+  .thinking-dots span { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: dot 1.4s infinite; margin: 0 1px; }
+  .thinking-dots span:nth-child(2){animation-delay:0.2s} .thinking-dots span:nth-child(3){animation-delay:0.4s}
+  @keyframes dot { 0%,80%,100%{transform:scale(0);opacity:0.3} 40%{transform:scale(1);opacity:1} }
+
+  .empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-dim); gap: 10px; text-align: center; }
+  .empty-icon { font-size: 44px; opacity: 0.3; }
+  .empty-title { font-family: 'Bebas Neue'; font-size: 20px; letter-spacing: 2px; opacity: 0.4; }
+  .empty-sub { font-size: 11px; opacity: 0.5; line-height: 1.6; }
+
+  /* ── 우측 보고서 패널 ── */
+  #report-panel {
+    width: 340px; flex-shrink: 0;
+    display: flex; flex-direction: column;
+    border-left: none;
+  }
+  .report-header {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0; background: var(--surface);
+  }
+  .report-title { font-family: 'Bebas Neue'; font-size: 15px; letter-spacing: 2px; color: var(--text-dim); }
+
+  /* 보고서 내부 - 줄글과 도식 모두 스크롤 */
+  .report-body {
+    flex: 1; overflow-y: auto; padding: 16px;
+  }
+  .report-body::-webkit-scrollbar { width: 4px; }
+  .report-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .report-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 10px; color: var(--text-dim); text-align: center; }
+
+  .report-section { margin-bottom: 22px; }
+  .report-section-title {
+    font-family: 'Bebas Neue'; font-size: 13px; letter-spacing: 1.5px;
+    color: var(--accent2); margin-bottom: 8px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .report-section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .report-text { font-size: 11px; line-height: 1.8; color: var(--text-mid); white-space: pre-wrap; user-select: text; }
+
+  /* 도식 컨테이너 */
+  .diagram-container {
+    margin-top: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .diagram-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: 1px;
+    margin-bottom: 10px;
+  }
+  .diagram-container svg { width: 100%; height: auto; display: block; }
+
+  .btn-copy { font-size: 10px; padding: 5px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 5px; color: var(--text-dim); cursor: pointer; font-family: 'Noto Sans KR'; transition: all 0.2s; }
+  .btn-copy:hover { border-color: var(--green); color: var(--green); }
+
+  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="logo">Think<span>Team</span> <span style="font-size:12px;letter-spacing:1px;-webkit-text-fill-color:var(--text-dim)">v2</span></div>
+    <div class="header-info">
+      <span><span class="status-dot"></span>ONLINE</span>
+      <span id="tokenCount" style="color:var(--text-mid)">토큰: 0</span>
+      <span id="projectCount" style="color:var(--text-mid)">프로젝트: 0</span>
+    </div>
+  </header>
+
+  <div class="main">
+
+    <!-- 사이드바 -->
+    <div class="panel" id="sidebar">
+      <div class="panel-header">팀 구성원</div>
+      <div class="sidebar-inner">
+
+        <div class="agent-card leader-card" id="card-user">
+          <div class="select-check">✓</div>
+          <div class="agent-header">
+            <div class="agent-emoji">🧑‍💼</div>
+            <div>
+              <div class="agent-name">나 <span class="tag tag-gold">총괄</span></div>
+              <div class="agent-role">프로젝트 오너</div>
+            </div>
+          </div>
+          <div class="agent-desc">팀 전체를 지휘합니다.</div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="agent-card" id="card-leader" onclick="toggleAgent('leader')">
+          <div class="select-check"></div>
+          <div class="agent-header">
+            <div class="agent-emoji">👑</div>
+            <div>
+              <div class="agent-name">팀장 <span class="tag tag-blue">AI</span></div>
+              <div class="agent-role">프로젝트 매니저</div>
+            </div>
+            <span class="agent-status status-idle" id="status-leader">대기</span>
+          </div>
+          <div class="agent-desc">주제 분석, 역할 배분, 최종 종합</div>
+        </div>
+
+        <div class="agent-card" id="card-researcher" onclick="toggleAgent('researcher')">
+          <div class="select-check"></div>
+          <div class="agent-header">
+            <div class="agent-emoji">🔍</div>
+            <div>
+              <div class="agent-name">조사관</div>
+              <div class="agent-role">리서처</div>
+            </div>
+            <span class="agent-status status-idle" id="status-researcher">대기</span>
+          </div>
+          <div class="agent-desc">배경, 현황, 사례 심층 조사</div>
+        </div>
+
+        <div class="agent-card" id="card-analyst" onclick="toggleAgent('analyst')">
+          <div class="select-check"></div>
+          <div class="agent-header">
+            <div class="agent-emoji">📊</div>
+            <div>
+              <div class="agent-name">분석가</div>
+              <div class="agent-role">전략 분석</div>
+            </div>
+            <span class="agent-status status-idle" id="status-analyst">대기</span>
+          </div>
+          <div class="agent-desc">시사점 및 전략적 함의 도출</div>
+        </div>
+
+        <div class="agent-card" id="card-critic" onclick="toggleAgent('critic')">
+          <div class="select-check"></div>
+          <div class="agent-header">
+            <div class="agent-emoji">⚠️</div>
+            <div>
+              <div class="agent-name">비판자</div>
+              <div class="agent-role">리스크 검토</div>
+            </div>
+            <span class="agent-status status-idle" id="status-critic">대기</span>
+          </div>
+          <div class="agent-desc">반론, 약점, 놓친 관점 지적</div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="hint">💡 카드 클릭 = 직접 호출<br>선택 없이 전송 = 팀 전체 가동</div>
+      </div>
+    </div>
+
+    <!-- 수평 리사이즈 핸들 1 -->
+    <div class="h-resizer" id="resizer-left"></div>
+
+    <!-- 중앙 워크스페이스 -->
+    <div class="panel" id="workspace">
+
+      <!-- 프로젝트 지시 영역 -->
+      <div class="input-zone" id="input-zone" style="height:160px;">
+        <div class="progress-bar" id="progressBar" style="display:none;">
+          <div class="progress-fill" id="progressFill" style="width:0%"></div>
+          <div class="progress-shimmer"></div>
+        </div>
+        <div class="input-zone-inner" style="flex:1;display:flex;flex-direction:column;">
+          <div class="input-label">프로젝트 지시</div>
+          <div class="input-row" style="flex:1;">
+            <textarea id="inputText" placeholder="주제나 지시를 입력하세요. (Ctrl+Enter로 전송)" onkeydown="handleKey(event)"></textarea>
+            <div class="btn-group">
+              <button class="btn btn-primary" id="sendBtn" onclick="sendMessage()">전송 ▶</button>
+              <button class="btn btn-secondary" onclick="clearAll()">초기화</button>
+            </div>
+          </div>
+          <div class="mode-info" id="modeInfo">
+            <span class="mode-badge">🌐 팀 전체</span> 팀장이 역할을 배분해 처리합니다
+          </div>
+        </div>
+      </div>
+
+      <!-- 수직 리사이즈 핸들 -->
+      <div class="v-resizer" id="resizer-vertical"></div>
+
+      <!-- 대화 로그 -->
+      <div class="chat-log" id="chatLog">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">🧠</div>
+          <div class="empty-title">THINKTEAM READY</div>
+          <div class="empty-sub">주제를 입력하면 AI 팀이 작동합니다.<br>팀원 카드 클릭으로 직접 호출도 가능합니다.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 수평 리사이즈 핸들 2 -->
+    <div class="h-resizer" id="resizer-right"></div>
+
+    <!-- 우측 보고서 -->
+    <div class="panel" id="report-panel">
+      <div class="report-header">
+        <div class="report-title">📄 최종 보고서</div>
+        <button class="btn-copy" onclick="copyReport()" id="copyBtn" style="display:none">복사</button>
+      </div>
+      <div class="report-body" id="reportBody">
+        <div class="report-empty">
+          <div style="font-size:32px;opacity:0.2">📋</div>
+          <div style="font-size:11px;opacity:0.4;line-height:1.6">팀 전체 가동 완료 후<br>보고서 + 도식이 출력됩니다</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+// 리사이즈 시스템
+// ══════════════════════════════════════════
+function initResizers() {
+  // 수평 리사이저 (좌: 사이드바, 우: 보고서)
+  const main = document.querySelector('.main');
+  const sidebar = document.getElementById('sidebar');
+  const workspace = document.getElementById('workspace');
+  const reportPanel = document.getElementById('report-panel');
+  const resizerLeft = document.getElementById('resizer-left');
+  const resizerRight = document.getElementById('resizer-right');
+
+  let dragging = null, startX = 0, startW = 0;
+
+  resizerLeft.addEventListener('mousedown', e => {
+    dragging = 'left'; startX = e.clientX; startW = sidebar.offsetWidth;
+    resizerLeft.classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+    e.preventDefault();
+  });
+
+  resizerRight.addEventListener('mousedown', e => {
+    dragging = 'right'; startX = e.clientX; startW = reportPanel.offsetWidth;
+    resizerRight.classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    if (dragging === 'left') {
+      const newW = Math.max(160, Math.min(400, startW + e.clientX - startX));
+      sidebar.style.width = newW + 'px';
+    } else {
+      const newW = Math.max(200, Math.min(600, startW - (e.clientX - startX)));
+      reportPanel.style.width = newW + 'px';
+    }
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = null;
+    resizerLeft.classList.remove('dragging');
+    resizerRight.classList.remove('dragging');
+    document.body.style.cursor = '';
+  });
+
+  // 수직 리사이저 (프로젝트 지시창 높이)
+  const vResizer = document.getElementById('resizer-vertical');
+  const inputZone = document.getElementById('input-zone');
+  let vDragging = false, startY = 0, startH = 0;
+
+  vResizer.addEventListener('mousedown', e => {
+    vDragging = true; startY = e.clientY; startH = inputZone.offsetHeight;
+    vResizer.classList.add('dragging');
+    document.body.style.cursor = 'row-resize';
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!vDragging) return;
+    const newH = Math.max(80, Math.min(400, startH + e.clientY - startY));
+    inputZone.style.height = newH + 'px';
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!vDragging) return;
+    vDragging = false;
+    vResizer.classList.remove('dragging');
+    document.body.style.cursor = '';
+  });
+}
+initResizers();
+
+// ══════════════════════════════════════════
+// 에이전트 상태
+// ══════════════════════════════════════════
+const AGENTS = {
+  user:       { name: '나',    emoji: '🧑‍💼', color: '#f0c040' },
+  leader:     { name: '팀장',  emoji: '👑',  color: '#a78bfa' },
+  researcher: { name: '조사관', emoji: '🔍', color: '#60a5fa' },
+  analyst:    { name: '분석가', emoji: '📊', color: '#34d399' },
+  critic:     { name: '비판자', emoji: '⚠️', color: '#f87171' },
+};
+
+let selectedAgents = [];
+let teamLog = [];
+let isRunning = false;
+let tokenCount = 0;
+let projectCount = 0;
+
+function toggleAgent(id) {
+  const idx = selectedAgents.indexOf(id);
+  if (idx > -1) {
+    selectedAgents.splice(idx, 1);
+    document.getElementById('card-' + id).classList.remove('selected');
+    document.querySelector('#card-' + id + ' .select-check').textContent = '';
+  } else {
+    selectedAgents.push(id);
+    document.getElementById('card-' + id).classList.add('selected');
+    document.querySelector('#card-' + id + ' .select-check').textContent = '✓';
+  }
+  updateModeInfo();
+}
+
+function updateModeInfo() {
+  const el = document.getElementById('modeInfo');
+  if (selectedAgents.length === 0) {
+    el.innerHTML = '<span class="mode-badge">🌐 팀 전체</span> 팀장이 역할을 배분해 처리합니다';
+  } else {
+    const names = selectedAgents.map(a => AGENTS[a].emoji + ' ' + AGENTS[a].name).join(', ');
+    el.innerHTML = `<span class="mode-badge">🎯 직접 호출</span> ${names}에게 직접 전달됩니다`;
+  }
+}
+
+// ══════════════════════════════════════════
+// UI 헬퍼
+// ══════════════════════════════════════════
+function hideEmpty() {
+  const e = document.getElementById('emptyState');
+  if (e) e.remove();
+}
+
+function escapeHtml(t) {
+  return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function addMessage(agentId, content) {
+  hideEmpty();
+  const log = document.getElementById('chatLog');
+  const agent = AGENTS[agentId];
+  const isUser = agentId === 'user';
+  const time = new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
+  const uid = 'msg-' + Date.now() + Math.random();
+
+  const div = document.createElement('div');
+  div.className = 'msg' + (isUser ? ' user' : '');
+  div.innerHTML = `
+    <div class="msg-avatar" style="border-color:${agent.color}44">${agent.emoji}</div>
+    <div class="msg-body">
+      <div class="msg-meta">
+        <span class="msg-name" style="color:${agent.color}">${agent.name}</span>
+        <span class="msg-time">${time}</span>
+      </div>
+      <div class="msg-content">${escapeHtml(content)}</div>
+    </div>`;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+function addThinking(agentId) {
+  hideEmpty();
+  const log = document.getElementById('chatLog');
+  const agent = AGENTS[agentId];
+  const id = 'thinking-' + Date.now();
+  const div = document.createElement('div');
+  div.id = id; div.className = 'msg';
+  div.innerHTML = `
+    <div class="msg-avatar" style="border-color:${agent.color}44">${agent.emoji}</div>
+    <div class="msg-body">
+      <div class="msg-meta"><span class="msg-name" style="color:${agent.color}">${agent.name}</span></div>
+      <div class="thinking"><div class="thinking-dots"><span></span><span></span><span></span></div>분석 중...</div>
+    </div>`;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return id;
+}
+
+function removeThinking(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+function setAgentStatus(id, status) {
+  const el = document.getElementById('status-' + id);
+  if (!el) return;
+  el.className = 'agent-status status-' + status;
+  el.textContent = status === 'idle' ? '대기' : status === 'working' ? '작업중' : '완료';
+}
+
+function setProgress(pct) {
+  const bar = document.getElementById('progressBar');
+  const fill = document.getElementById('progressFill');
+  if (pct === 0) { bar.style.display = 'none'; return; }
+  bar.style.display = 'block';
+  fill.style.width = pct + '%';
+}
+
+// ══════════════════════════════════════════
+// Claude API 호출
+// ══════════════════════════════════════════
+async function callClaude(systemPrompt, messages) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      system: systemPrompt,
+      messages,
+    })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || 'API 오류 ' + res.status);
+  }
+  const data = await res.json();
+  const text = data.content.map(b => b.text || '').join('');
+  tokenCount += (data.usage?.input_tokens || 0) + (data.usage?.output_tokens || 0);
+  document.getElementById('tokenCount').textContent = '토큰: ' + tokenCount.toLocaleString();
+  return text;
+}
+
+function buildContextMsg() {
+  if (!teamLog.length) return '';
+  return '\n\n[팀 대화 기록]\n' +
+    teamLog.map(m => `[${AGENTS[m.role]?.name || m.role}]: ${m.content}`).join('\n\n');
+}
+
+// ══════════════════════════════════════════
+// 도식 생성 (SVG)
+// ══════════════════════════════════════════
+function buildDiagramSVG(reportData) {
+  // reportData: { summary, research, analysis, risk, conclusion }
+  const W = 280, H = 320;
+  const boxes = [
+    { label: '📋 핵심 요약',    color: '#a78bfa', y: 10,  text: truncate(reportData.summary, 35) },
+    { label: '🔍 조사 내용',    color: '#60a5fa', y: 85,  text: truncate(reportData.research, 35) },
+    { label: '📊 전략 시사점',  color: '#34d399', y: 160, text: truncate(reportData.analysis, 35) },
+    { label: '⚠️ 리스크',      color: '#f87171', y: 235, text: truncate(reportData.risk, 35) },
+  ];
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="font-family:sans-serif">
+    <defs>
+      <filter id="glow"><feGaussianBlur stdDeviation="2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>`;
+
+  // 연결 화살표
+  for (let i = 0; i < boxes.length - 1; i++) {
+    const fromY = boxes[i].y + 58;
+    const toY = boxes[i+1].y;
+    svg += `<line x1="${W/2}" y1="${fromY}" x2="${W/2}" y2="${toY - 2}"
+      stroke="#2a2a3a" stroke-width="2" marker-end="url(#arrow)"/>`;
+  }
+
+  // 화살표 마커
+  svg += `<defs><marker id="arrow" markerWidth="8" markerHeight="6" refX="6" refY="3" orient="auto">
+    <polygon points="0 0, 8 3, 0 6" fill="#3a3a5a"/>
+  </marker></defs>`;
+
+  // 박스
+  boxes.forEach(b => {
+    svg += `
+      <rect x="10" y="${b.y}" width="${W-20}" height="68" rx="8"
+        fill="#111118" stroke="${b.color}" stroke-width="1.5" opacity="0.95"/>
+      <rect x="10" y="${b.y}" width="5" height="68" rx="3" fill="${b.color}"/>
+      <text x="24" y="${b.y + 18}" font-size="10" fill="${b.color}" font-weight="bold">${escapeHtml(b.label)}</text>
+      <text x="24" y="${b.y + 36}" font-size="9.5" fill="#9999b8" xml:space="preserve">${escapeHtml(b.text.slice(0,38))}</text>
+      <text x="24" y="${b.y + 52}" font-size="9.5" fill="#9999b8" xml:space="preserve">${escapeHtml(b.text.slice(38,76))}</text>`;
+  });
+
+  svg += `</svg>`;
+  return svg;
+}
+
+function truncate(str, len) {
+  if (!str) return '—';
+  return str.replace(/\n/g,' ').slice(0, len * 2);
+}
+
+// ══════════════════════════════════════════
+// 팀 전체 가동
+// ══════════════════════════════════════════
+async function runFullTeam(userInput) {
+  projectCount++;
+  document.getElementById('projectCount').textContent = '프로젝트: ' + projectCount;
+
+  setProgress(8);
+  setAgentStatus('leader', 'working');
+  let t = addThinking('leader');
+  const leaderPlan = await callClaude(
+    `당신은 AI 리서치 팀의 팀장입니다. 사용자의 주제를 받아 팀원들에게 작업 방향을 안내합니다. 한국어로 간결하고 명확하게 작성하세요.`,
+    [{ role: 'user', content: `주제: "${userInput}"\n팀원(조사관·분석가·비판자)에게 역할을 배분하고 방향을 지시하세요.` }]
+  );
+  removeThinking(t); addMessage('leader', leaderPlan);
+  teamLog.push({ role: 'leader', content: leaderPlan });
+  setAgentStatus('leader', 'done'); setProgress(25);
+
+  setAgentStatus('researcher', 'working');
+  t = addThinking('researcher');
+  const researchResult = await callClaude(
+    `당신은 AI 리서치 팀의 조사관입니다. 주어진 주제에 대해 배경, 현황, 주요 사례를 심층 조사합니다. 한국어로 작성하세요.`,
+    [{ role: 'user', content: `주제: "${userInput}"${buildContextMsg()}\n심층 조사를 진행해주세요.` }]
+  );
+  removeThinking(t); addMessage('researcher', researchResult);
+  teamLog.push({ role: 'researcher', content: researchResult });
+  setAgentStatus('researcher', 'done'); setProgress(45);
+
+  setAgentStatus('analyst', 'working');
+  t = addThinking('analyst');
+  const analysisResult = await callClaude(
+    `당신은 AI 리서치 팀의 분석가입니다. 조사 결과를 바탕으로 전략적 시사점과 인사이트를 도출합니다. 한국어로 작성하세요.`,
+    [{ role: 'user', content: `주제: "${userInput}"${buildContextMsg()}\n전략적 분석과 시사점을 도출해주세요.` }]
+  );
+  removeThinking(t); addMessage('analyst', analysisResult);
+  teamLog.push({ role: 'analyst', content: analysisResult });
+  setAgentStatus('analyst', 'done'); setProgress(65);
+
+  setAgentStatus('critic', 'working');
+  t = addThinking('critic');
+  const criticResult = await callClaude(
+    `당신은 AI 리서치 팀의 비판적 검토자입니다. 팀의 조사·분석에서 놓친 관점, 반론, 리스크를 지적합니다. 한국어로 작성하세요.`,
+    [{ role: 'user', content: `주제: "${userInput}"${buildContextMsg()}\n반론과 놓친 관점을 제시해주세요.` }]
+  );
+  removeThinking(t); addMessage('critic', criticResult);
+  teamLog.push({ role: 'critic', content: criticResult });
+  setAgentStatus('critic', 'done'); setProgress(82);
+
+  // 팀장 최종 종합 — JSON 구조 포함 요청
+  setAgentStatus('leader', 'working');
+  t = addThinking('leader');
+  const finalRaw = await callClaude(
+    `당신은 AI 리서치 팀의 팀장입니다. 팀 작업을 종합하여 최종 보고서를 작성합니다.
+반드시 아래 형식을 정확히 따르세요:
+
+[핵심 요약]
+(3~4문장)
+
+[주요 조사 내용]
+(조사관 내용 핵심 요약)
+
+[전략적 시사점]
+(분석가 인사이트 핵심 요약)
+
+[리스크 및 주의사항]
+(비판자 핵심 지적 요약)
+
+[결론 및 제언]
+(팀장 최종 의견)
+
+한국어로 전문적으로 작성하세요.`,
+    [{ role: 'user', content: `주제: "${userInput}"${buildContextMsg()}\n최종 보고서를 작성해주세요.` }]
+  );
+  removeThinking(t);
+  addMessage('leader', '📋 최종 보고서가 완성되었습니다. 우측 패널을 확인하세요.');
+  teamLog.push({ role: 'leader', content: finalRaw });
+  setAgentStatus('leader', 'done'); setProgress(100);
+
+  renderReport(userInput, finalRaw, researchResult, analysisResult, criticResult);
+  setTimeout(() => setProgress(0), 1200);
+}
+
+// ══════════════════════════════════════════
+// 직접 호출
+// ══════════════════════════════════════════
+async function runDirectCall(agentIds, userInput) {
+  const personas = {
+    leader:     '당신은 AI 리서치 팀의 팀장입니다. 사용자의 직접 지시를 받아 답변합니다. 한국어로 작성하세요.',
+    researcher: '당신은 AI 리서치 팀의 조사관입니다. 심층 조사 결과를 제공합니다. 한국어로 작성하세요.',
+    analyst:    '당신은 AI 리서치 팀의 분석가입니다. 전략적 분석을 수행합니다. 한국어로 작성하세요.',
+    critic:     '당신은 AI 리서치 팀의 비판적 검토자입니다. 비판적 검토를 수행합니다. 한국어로 작성하세요.',
+  };
+  for (const id of agentIds) {
+    setAgentStatus(id, 'working');
+    const t = addThinking(id);
+    const result = await callClaude(personas[id], [
+      { role: 'user', content: `${buildContextMsg()}\n\n[직접 지시] ${userInput}` }
+    ]);
+    removeThinking(t); addMessage(id, result);
+    teamLog.push({ role: id, content: result });
+    setAgentStatus(id, 'done');
+  }
+}
+
+// ══════════════════════════════════════════
+// 보고서 렌더링 (줄글 + 도식)
+// ══════════════════════════════════════════
+function renderReport(topic, fullText, researchRaw, analysisRaw, criticRaw) {
+  const body = document.getElementById('reportBody');
+  document.getElementById('copyBtn').style.display = 'block';
+
+  // 섹션 파싱
+  const sectionMap = {};
+  const lines = fullText.split('\n');
+  let curKey = null;
+  for (const line of lines) {
+    if (line.startsWith('[') && line.endsWith(']')) {
+      curKey = line.slice(1,-1); sectionMap[curKey] = '';
+    } else if (curKey) {
+      sectionMap[curKey] += line + '\n';
+    }
+  }
+
+  const keys = ['핵심 요약','주요 조사 내용','전략적 시사점','리스크 및 주의사항','결론 및 제언'];
+  const emojis = { '핵심 요약':'📋', '주요 조사 내용':'🔍', '전략적 시사점':'📊', '리스크 및 주의사항':'⚠️', '결론 및 제언':'🏁' };
+
+  // 도식용 데이터
+  const diagData = {
+    summary:  (sectionMap['핵심 요약'] || '').trim().slice(0, 80),
+    research: (sectionMap['주요 조사 내용'] || '').trim().slice(0, 80),
+    analysis: (sectionMap['전략적 시사점'] || '').trim().slice(0, 80),
+    risk:     (sectionMap['리스크 및 주의사항'] || '').trim().slice(0, 80),
+  };
+
+  let html = `<div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text-dim);margin-bottom:14px;">주제: ${escapeHtml(topic)}</div>`;
+
+  // 줄글 섹션들
+  keys.forEach(k => {
+    const text = (sectionMap[k] || '').trim();
+    html += `<div class="report-section">
+      <div class="report-section-title">${emojis[k] || ''} ${escapeHtml(k)}</div>
+      <div class="report-text">${escapeHtml(text || '—')}</div>
+    </div>`;
+  });
+
+  // 도식: 흐름도
+  html += `<div class="diagram-container">
+    <div class="diagram-label">그림 1 — 프로젝트 분석 흐름도</div>
+    ${buildDiagramSVG(diagData)}
+  </div>`;
+
+  // 도식2: 리스크 vs 기회 바 차트
+  html += `<div class="diagram-container" style="margin-top:12px;">
+    <div class="diagram-label">그림 2 — 팀원별 기여 요약</div>
+    ${buildTeamSVG()}
+  </div>`;
+
+  body.innerHTML = html;
+}
+
+function buildTeamSVG() {
+  const W = 260, H = 120;
+  const members = [
+    { name: '팀장',  emoji: '👑', color: '#a78bfa', x: 30 },
+    { name: '조사관', emoji: '🔍', color: '#60a5fa', x: 95 },
+    { name: '분석가', emoji: '📊', color: '#34d399', x: 160 },
+    { name: '비판자', emoji: '⚠️', color: '#f87171', x: 225 },
+  ];
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+
+  // 연결선
+  for (let i = 0; i < members.length - 1; i++) {
+    svg += `<line x1="${members[i].x}" y1="40" x2="${members[i+1].x}" y2="40"
+      stroke="#2a2a3a" stroke-width="1.5" stroke-dasharray="4,3"/>`;
+  }
+
+  members.forEach(m => {
+    svg += `
+      <circle cx="${m.x}" cy="40" r="24" fill="#111118" stroke="${m.color}" stroke-width="1.5"/>
+      <text x="${m.x}" y="46" text-anchor="middle" font-size="16">${m.emoji}</text>
+      <text x="${m.x}" y="80" text-anchor="middle" font-size="9" fill="${m.color}" font-weight="bold">${m.name}</text>
+      <circle cx="${m.x}" cy="40" r="24" fill="${m.color}" opacity="0.06"/>`;
+  });
+
+  svg += `<text x="${W/2}" y="${H - 6}" text-anchor="middle" font-size="8" fill="#4a4a6a">모든 팀원이 맥락을 공유하며 협업합니다</text>`;
+  svg += `</svg>`;
+  return svg;
+}
+
+function copyReport() {
+  const body = document.getElementById('reportBody');
+  navigator.clipboard.writeText(body.innerText).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '복사됨 ✓'; btn.style.color = 'var(--green)';
+    setTimeout(() => { btn.textContent = '복사'; btn.style.color = ''; }, 2000);
+  });
+}
+
+// ══════════════════════════════════════════
+// 전송 & 초기화
+// ══════════════════════════════════════════
+async function sendMessage() {
+  const input = document.getElementById('inputText');
+  const text = input.value.trim();
+  if (!text || isRunning) return;
+  isRunning = true;
+  document.getElementById('sendBtn').disabled = true;
+  document.getElementById('sendBtn').textContent = '처리중...';
+  addMessage('user', text);
+  teamLog.push({ role: 'user', content: text });
+  input.value = '';
+  ['leader','researcher','analyst','critic'].forEach(a => setAgentStatus(a, 'idle'));
+  try {
+    if (selectedAgents.length === 0) await runFullTeam(text);
+    else await runDirectCall(selectedAgents, text);
+  } catch (err) {
+    addMessage('leader', '⚠️ 오류: ' + err.message);
+    ['leader','researcher','analyst','critic'].forEach(a => setAgentStatus(a, 'idle'));
+    setProgress(0);
+  }
+  isRunning = false;
+  document.getElementById('sendBtn').disabled = false;
+  document.getElementById('sendBtn').textContent = '전송 ▶';
+}
+
+function clearAll() {
+  if (isRunning) return;
+  teamLog = []; tokenCount = 0;
+  document.getElementById('tokenCount').textContent = '토큰: 0';
+  document.getElementById('chatLog').innerHTML = `
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">🧠</div>
+      <div class="empty-title">THINKTEAM READY</div>
+      <div class="empty-sub">주제를 입력하면 AI 팀이 작동합니다.<br>팀원 카드 클릭으로 직접 호출도 가능합니다.</div>
+    </div>`;
+  document.getElementById('reportBody').innerHTML = `
+    <div class="report-empty">
+      <div style="font-size:32px;opacity:0.2">📋</div>
+      <div style="font-size:11px;opacity:0.4;line-height:1.6">팀 전체 가동 완료 후<br>보고서 + 도식이 출력됩니다</div>
+    </div>`;
+  document.getElementById('copyBtn').style.display = 'none';
+  ['leader','researcher','analyst','critic'].forEach(a => setAgentStatus(a, 'idle'));
+  setProgress(0);
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendMessage();
+}
+</script>
+</body>
+</html>
